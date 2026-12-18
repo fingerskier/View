@@ -25,6 +25,7 @@ async function main() {
       view: $("view"),
       tools: $("tools"),
       crumbs: $("crumbs"),
+      mtime: $("mtime"),
       kind: $("status-kind"),
       size: $("status-size"),
       time: $("status-time"),

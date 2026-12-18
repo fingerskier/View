@@ -57,6 +57,8 @@ export interface ViewerEls {
   view: HTMLElement;
   tools: HTMLElement;
   crumbs: HTMLElement;
+  /** Last-modified time at the top of the pane. */
+  mtime: HTMLElement;
   kind: HTMLElement;
   size: HTMLElement;
   time: HTMLElement;
@@ -85,6 +87,7 @@ export class Viewer {
     this.dispose();
     this.els.tools.replaceChildren();
     this.els.crumbs.replaceChildren();
+    this.setMtime(0);
     for (const k of ["kind", "size", "time"] as const) this.els[k].textContent = "";
     const keys: [string, string][] = [
       ["↑ ↓ / j k", "move"],
@@ -117,6 +120,7 @@ export class Viewer {
     this.els.view.scrollTop = 0;
     this.els.view.classList.remove("stale");
     this.setCrumbs(path);
+    this.setMtime(0);
     this.els.kind.textContent = kindLabel[type.kind];
 
     const current: Current = { path, type, version: Date.now(), view: null, dirty: false, failed: false };
@@ -248,6 +252,21 @@ export class Viewer {
     this.els.crumbs.title = path;
   }
 
+  /** Show the file's last-modified time in the pane header; 0 (unknown) hides it. */
+  private setMtime(ms: number) {
+    const t = this.els.mtime;
+    if (!ms) {
+      t.textContent = "";
+      t.removeAttribute("datetime");
+      t.removeAttribute("title");
+      return;
+    }
+    const d = new Date(ms);
+    t.textContent = `updated ${formatTime(ms)}`;
+    t.setAttribute("datetime", d.toISOString());
+    t.title = `Last modified ${d.toLocaleString()}`;
+  }
+
   private async refreshStatus() {
     const cur = this.current;
     if (!cur) return;
@@ -256,6 +275,7 @@ export class Viewer {
       if (cur !== this.current) return;
       this.els.size.textContent = formatSize(entry.size);
       this.els.time.textContent = formatTime(entry.modified);
+      this.setMtime(entry.modified);
       this.els.live.textContent = "live";
     } catch {
       /* the next fs event will tell */
