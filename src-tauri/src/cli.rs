@@ -73,12 +73,57 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I, cwd: &Path) -> Result<Comm
     Ok(Command::Run(Launch { root, initial: Some(path), foreground }))
 }
 
+pub fn reopen(root: &Path, picked: Option<&Path>) -> std::io::Result<Option<std::process::Command>> {
+    let Some(path) = picked else { return Ok(None) };
+    let dir = path.canonicalize()?;
+    if dir == root {
+        return Ok(None);
+    }
+    // Check readability before replacing the current session.
+    std::fs::read_dir(&dir)?;
+    let mut cmd = std::process::Command::new(std::env::current_exe()?);
+    cmd.args(["--foreground", "--"]).arg(dir);
+    Ok(Some(cmd))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn directory_picker_starts_a_fresh_session_only_for_a_new_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let next = root.join("-new folder");
+        std::fs::create_dir(&next).unwrap();
+        let file = root.join("old.md");
+        std::fs::write(&file, "old").unwrap();
+        assert!(reopen(&root, None).unwrap().is_none());
+        assert!(reopen(&root, Some(&next.join(".."))).unwrap().is_none());
+        assert!(reopen(&root, Some(&file)).is_err());
+        let cmd = reopen(&root, Some(&next)).unwrap().unwrap();
+        assert!(cmd.get_current_dir().is_none());
+        assert!(!cmd.get_envs().any(|(key, _)| key == "PWD"));
+        let args: Vec<_> = cmd
+            .get_args()
+            .map(|s| s.to_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(args, ["--foreground", "--", next.to_str().unwrap()]);
+        let cwd = Path::new("/");
+        assert_eq!(
+            parse(args.clone(), cwd).unwrap(),
+            Command::Run(Launch {
+                root: next.clone(),
+                initial: None,
+                foreground: true
+            })
+        );
+        std::fs::remove_dir(&next).unwrap();
+        assert!(parse(args, cwd).is_err());
     }
 
     #[test]

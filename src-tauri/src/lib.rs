@@ -69,6 +69,24 @@ fn gstreamer_sinks_present() -> bool {
 }
 
 #[tauri::command]
+async fn open_dir(window: tauri::WebviewWindow, state: State<'_, AppState>) -> Result<(), String> {
+    use std::os::unix::process::CommandExt;
+    // Only a native picker may grant a new root, never a path sent by the webview.
+    let picked = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("Open Directory")
+        .set_directory(&state.root)
+        .pick_folder()
+        .await;
+    let path = picked.as_ref().map(|file| file.path());
+    if let Some(mut cmd) = cli::reopen(&state.root, path).map_err(|e| e.to_string())? {
+        // Replace this session so asset grants and watchers cannot accumulate across roots.
+        return Err(cmd.exec().to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn list_dir(state: State<AppState>, path: String, show_all: bool) -> Result<Vec<fsops::Entry>, String> {
     fsops::list_dir(&state.resolve(&path)?, show_all).map_err(|e| e.to_string())
 }
@@ -196,7 +214,7 @@ fn run(launch: cli::Launch) {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            session, list_dir, stat, read_text, read_head, watch_dirs, get_theme, office_pdf
+            session, open_dir, list_dir, stat, read_text, read_head, watch_dirs, get_theme, office_pdf
         ])
         .run(tauri::generate_context!())
         .expect("error while running view");

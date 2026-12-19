@@ -54,6 +54,19 @@ async function main() {
   });
   await tree.init();
 
+  const openDir = $<HTMLButtonElement>("open-dir");
+  openDir.addEventListener("click", async () => {
+    openDir.disabled = true;
+    try {
+      await api.openDir();
+    } catch (error) {
+      $("status-live").textContent = `Cannot open directory: ${error}`;
+    } finally {
+      openDir.disabled = false;
+      tree.focus();
+    }
+  });
+
   const hiddenBtn = $("toggle-hidden");
   hiddenBtn.setAttribute("aria-pressed", String(tree.showAll));
   const toggleHidden = async () => hiddenBtn.setAttribute("aria-pressed", String(await tree.toggleShowAll()));

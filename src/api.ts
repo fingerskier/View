@@ -36,6 +36,7 @@ export interface Theme {
 
 export const api = {
   session: () => invoke<Session>("session"),
+  openDir: () => invoke<void>("open_dir"),
   listDir: (path: string, showAll: boolean) => invoke<Entry[]>("list_dir", { path, showAll }),
   stat: (path: string) => invoke<Entry>("stat", { path }),
   readText: (path: string, limit?: number) => invoke<TextFile>("read_text", { path, limit }),

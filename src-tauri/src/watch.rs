@@ -118,6 +118,11 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::SystemTime;
 
+    fn watched_tempdir() -> tempfile::TempDir {
+        // Match the CLI's canonical roots: macOS reports /private/var for /var.
+        tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap()
+    }
+
     #[test]
     fn reads_are_not_changes() {
         assert!(!is_change(&EventKind::Access(AccessKind::Open(AccessMode::Any))));
@@ -134,7 +139,7 @@ mod tests {
     /// anything, or the viewer re-renders forever; writes, chmod and touch must.
     #[test]
     fn reading_is_silent_changes_are_not() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = watched_tempdir();
         let file = dir.path().join("a.txt");
         std::fs::write(&file, "one").unwrap();
         // Let the write's events land before the watch starts.
@@ -177,7 +182,7 @@ mod tests {
     /// watch on the old inode (lib.rs calls `rearm` with every batch).
     #[test]
     fn replacing_an_ancestor_rearms_watched_descendants() {
-        let root = tempfile::tempdir().unwrap();
+        let root = watched_tempdir();
         let (a, sub) = (root.path().join("a"), root.path().join("a/sub"));
         std::fs::create_dir_all(&sub).unwrap();
 

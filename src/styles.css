@@ -95,6 +95,11 @@ body {
   border-bottom: 1px solid var(--bg-light);
 }
 
+#side-head .tool {
+  flex: none;
+  padding-inline: 5px;
+}
+
 #root-label {
   flex: 1;
   min-width: 0;

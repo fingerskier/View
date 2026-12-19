@@ -1,6 +1,6 @@
 # View
 
-A live file viewer for [Omarchy](https://omarchy.org). Run `view` in a directory and get a file tree beside a
+A live file viewer for **macOS and Linux**. Run `view` in a directory and get a file tree beside a
 rendered view of the selected file. Saving the file in your editor updates the view in place.
 
 ```sh
@@ -9,6 +9,9 @@ view                # tree rooted here; the shell prompt comes straight back
 view docs/guide.md  # root at docs/, open guide.md
 view -f ~/notes     # stay attached to the terminal (logs to stderr)
 ```
+
+Click **Open Dir** in the left sidebar header to choose another folder. View reopens with that folder
+as its root. Cancel or choose the current folder to keep your preview.
 
 ## What it renders
 
@@ -24,16 +27,16 @@ view -f ~/notes     # stay attached to the terminal (logs to stderr)
 | 3D meshes | stl, obj (+mtl), ply, gltf/glb (Draco, meshopt), fbx, 3mf, dae, 3ds, amf, vtk/vtp, wrl, pcd, xyz, off, usd/usdz | three.js orbit view, wireframe, Z-up, grid |
 | Word | docx, docm, dotx | docx-preview in-page; `o` switches to LibreOffice's exact print layout |
 | Spreadsheets | xlsx, xlsm, xlsb, xls, ods | SheetJS, one tab per sheet, merged cells |
-| Other office | odt, doc, rtf, pptx, ppt, odp, odg… | converted to PDF by **headless** LibreOffice (no window), cached in `~/.cache/view` |
-| Audio / video | mp4, webm, mkv, mp3, wav, ogg, flac… | native player (needs GStreamer plugins, see below) |
+| Other office | odt, doc, rtf, pptx, ppt, odp, odg… | converted to PDF by **headless** LibreOffice (no window), cached in the system's user cache |
+| Audio / video | mp4, webm, mkv, mp3, wav, ogg, flac… | Linux only; playback depends on GStreamer plugins and codecs |
 
 The selected file re-renders when it changes on disk, keeping its scroll position, PDF page or camera. Atomic saves
 (write a temp file, then rename it over the original) are handled. The tree updates as files come and go.
 Composite formats (markdown, HTML, meshes) also reload when a sibling file changes, such as an edited texture,
 `.mtl` or stylesheet.
 
-Colors and font follow the current Omarchy theme (`omarchy-theme-color`, `omarchy-font-current`), and switching
-themes restyles open windows live.
+On [Omarchy](https://omarchy.org), colors and font follow the current theme (`omarchy-theme-color`,
+`omarchy-font-current`) and update live. Elsewhere, View uses its built-in defaults.
 
 ## Keys
 
@@ -50,21 +53,51 @@ themes restyles open windows live.
 Renderer keys: code `w` wrap · image `1` actual size · PDF `-` `=` `f` `p` · table `t` header · HTML `x` scripts,
 `b` open in browser · mesh `w` wireframe, `z` Z-up, `#` grid, `0` reset view · Word `i` dark pages, `o` print layout.
 
-## Install
+## Build and run
 
-Needs Rust (this repo pins it with `mise`), Node, and the WebKitGTK that Tauri uses (`webkit2gtk-4.1`, already on
-Omarchy).
+Build on the target machine with Node.js (tested with Node 24), npm and Rust (`mise.toml` pins Rust 1.99).
+Windows isn't supported: the launcher and LibreOffice integration use Unix APIs.
+
+### macOS
+
+Install Xcode or its Command Line Tools (`xcode-select --install`). View uses the system WebKit.
+From the repository root:
 
 ```sh
-npm install
+npm ci
+npm run app:build
+./src-tauri/target/release/view README.md
+```
+
+To install the command locally, run `mkdir -p ~/.local/bin` followed by
+`install -m 755 src-tauri/target/release/view ~/.local/bin/view`. Check `command -v view`:
+macOS ships a different `/usr/bin/view`. Use `~/.local/bin/view` directly or put `~/.local/bin`
+before `/usr/bin` in `PATH`.
+
+For a local `.app` bundle instead, run:
+
+```sh
+npm run tauri -- build --bundles app --config '{"bundle":{"active":true}}'
+open -n src-tauri/target/release/bundle/macos/view.app --args -f "$PWD/README.md"
+```
+
+### Linux
+
+Install the WebKitGTK 4.1 development files (`webkit2gtk-4.1` on Arch/Omarchy). The local install
+script uses GNU `install`; make sure `~/.local/bin` is on your `PATH`.
+
+```sh
+npm ci
 npm run install-local   # builds and installs ~/.local/bin/view
 ```
 
-Optional:
+### Optional renderers
 
-- `sudo pacman -S gst-plugins-good gst-libav` for audio/video. Without these, WebKitGTK crashes on media elements,
-  so View shows a notice instead of a player.
-- `libreoffice-fresh` for odt/doc/rtf/pptx/odp, and the exact print layout for docx.
+- **Office:** Install LibreOffice (`libreoffice-fresh` on Arch) for document conversion and DOCX print layout.
+  On macOS, launch from a terminal with `/Applications/LibreOffice.app/Contents/MacOS` on `PATH` so View can
+  find `soffice`. Standard DOCX and spreadsheet previews don't need LibreOffice.
+- **Media:** On Arch/Omarchy, run `sudo pacman -S gst-plugins-good gst-libav`. View checks for Linux
+  GStreamer sinks before creating a player, so macOS currently shows a notice instead.
 
 ## Develop
 
